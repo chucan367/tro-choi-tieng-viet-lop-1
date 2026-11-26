@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Học đọc lớp 1</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--hl:#ff5a1f;--fs:1;--py:50%;--ink:#27405a}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Be Vietnam Pro','Nunito',system-ui,sans-serif;color:var(--ink);background:#eaf8ff;min-height:100vh}
+main{width:100%;padding:14px 3vw 40px}
+.title{display:block;width:100%;font:800 clamp(30px,5vw,64px)/1.1 inherit;font-family:inherit;color:#e2491a;background:transparent;border:0;border-bottom:4px dotted #ffb36b;margin-bottom:12px;padding:2px 4px}
+.pic{width:100%;height:clamp(180px,40vh,460px);border-radius:28px;overflow:hidden;border:6px solid #fff;box-shadow:0 6px 0 #bfe3f5;background:#cfeefc}
+.pic img{width:100%;height:100%;object-fit:cover;object-position:50% var(--py);display:block}
+#text{margin-top:16px;background:#fffdf3;border:4px solid #ffe08a;border-radius:28px;padding:18px 3vw;text-align:justify;
+  font-weight:600;font-size:calc(clamp(26px,3.8vw,58px)*var(--fs));line-height:1.75;min-height:120px}
+.w{display:inline-block;border-radius:12px;padding:0 .1em;cursor:pointer;transition:transform .12s,background .12s,color .12s}
+.w.on{color:var(--hl);font-weight:800;transform:scale(1.08)}
+body.bg .w.on{color:inherit;font-weight:inherit;transform:none;background:var(--hl)}
+.panel{margin-top:14px;background:#fff;border-radius:24px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;box-shadow:0 4px 0 #cfe6f3}
+label{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
+button,select{font:700 17px inherit;font-family:inherit;border:0;border-radius:16px;padding:12px 18px;cursor:pointer;background:#e3f3fb;color:var(--ink)}
+button:hover{filter:brightness(.96)}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid #7aa7ff;outline-offset:2px}
+.big{background:#ff7a3d;color:#fff;font-size:22px;padding:14px 28px;box-shadow:0 4px 0 #c8501a}
+.green{background:#2fae5b;color:#fff;box-shadow:0 4px 0 #1e8040}
+.seg button.act{background:var(--ink);color:#fff}
+.sw{display:flex;gap:8px}.sw i{width:34px;height:34px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 2px #b9c9d6;cursor:pointer}.sw i.act{box-shadow:0 0 0 4px var(--ink)}
+details{margin-top:14px;background:#fff;border-radius:24px;padding:14px 18px;box-shadow:0 4px 0 #cfe6f3}
+summary{font-weight:800;font-size:18px;cursor:pointer}
+textarea{width:100%;min-height:130px;margin:10px 0;border:3px solid #cfe6f3;border-radius:16px;padding:12px;font:600 18px/1.5 inherit;font-family:inherit}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.prog{flex:1;min-width:160px;height:16px;background:#dcecf5;border-radius:10px;overflow:hidden}.prog div{height:100%;width:0;background:#2fae5b;transition:width .2s}
+#status{width:100%;font-weight:600;font-size:15px;line-height:1.5}#status.warn{color:#b3470f}#status a{color:#0b5fd0;font-weight:800}
+#cv{display:none}
+</style>
+</head>
+<body>
+<main>
+  <input id="title" class="title" value="4 Đọc" aria-label="Tiêu đề bài đọc">
+  <div class="pic"><img id="pic" alt="Hình minh họa bài đọc"></div>
+  <div id="text" aria-live="off"></div>
+
+  <!-- Điều khiển đọc -->
+  <div class="panel">
+    <button id="bPlay" class="big">▶ Phát</button>
+    <button id="bReplay">↺ Đọc lại</button>
+    <label>Tốc độ
+      <select id="sRate">
+        <option value="0.5">Rất chậm</option>
+        <option value="0.7" selected>Chậm (lớp 1)</option>
+        <option value="1">Bình thường</option>
+        <option value="1.3">Nhanh</option>
+      </select></label>
+    <label>Giọng <select id="sVoice"><option>Giọng mặc định</option></select></label>
+  </div>
+
+  <!-- Kiểu highlight -->
+  <div class="panel">
+    <span class="seg"><button id="mColor" class="act">Đổi màu chữ</button> <button id="mBg">Chỉ tô nền chữ</button></span>
+    <div class="sw" id="sw" role="group" aria-label="Màu highlight"></div>
+    <label>Cỡ chữ <input id="rFs" type="range" min="0.7" max="1.5" step="0.05" value="1"></label>
+    <label>Cắt hình <input id="rPy" type="range" min="0" max="100" value="50"></label>
+  </div>
+
+  <!-- Sửa nội dung -->
+  <details>
+    <summary>✏️ Sửa bài đọc &amp; đổi hình</summary>
+    <textarea id="txt" aria-label="Văn bản bài đọc"></textarea>
+    <div class="row">
+      <label class="row"><button type="button" onclick="$('#file').click()">🖼️ Tải ảnh từ máy</button></label>
+      <input id="file" type="file" accept="image/*" hidden>
+      <button id="bDraw">🦆 Dùng hình vẽ sẵn</button>
+    </div>
+  </details>
+
+  <!-- Xuất video -->
+  <div class="panel">
+    <button id="bRec" class="green">🎬 Ghi &amp; Tải video</button>
+    <div class="prog"><div id="pg"></div></div>
+    <div id="status">Bấm vào một chữ bất kỳ để đọc từ chữ đó.</div>
+  </div>
+  <canvas id="cv" width="1280" height="720"></canvas>
+</main>
+
+<script>
+/* ============ TIỆN ÍCH & DỮ LIỆU MẶC ĐỊNH ============ */
+const $ = s => document.querySelector(s);
+const FF = "'Be Vietnam Pro','Nunito',Arial,sans-serif";
+const DEF_TEXT = "Nhà vịt ở gần một con kênh xinh xinh. Hôm nay trời đẹp, bố mẹ cho vịt con ra kênh tập bơi. Mới tập mà vịt con đã bơi rất nhanh. Vịt bố vịt mẹ vui quá, kêu cạp cạp. Gia đình vịt làm xôn xao cả mặt kênh.";
+const PAL = { color:['#ff5a1f','#0b5fd0','#d6249f','#12872e','#7c3aed'],
+              bg:['#ffe14d','#ffb36b','#8de58d','#8fd3ff','#ffb3d1'] };
+let colors = { color:'#ff5a1f', bg:'#ffe14d' }, mode = 'color';
+let words = [], idx = -1, state = 'idle', timer = null, curU = null, onDone = null;
+let rate = 0.7, voice = null;
+const synth = window.speechSynthesis;
+
+/* ============ HÌNH MINH HỌA SVG (vẽ sẵn) ============ */
+// Vẽ một chú vịt: c = màu thân, b = màu mỏ, legs = có chân (đứng trên bờ)
+function duck(x,y,s,c,b,legs){
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+  ${legs?'<path d="M-8 24V52M14 24V52M-18 52h18M4 52h20" stroke="#ff9f1c" stroke-width="6" stroke-linecap="round" fill="none"/>':''}
+  <path d="M-44 -4Q-64 -22 -54 -32Q-40 -14 -30 -18Z" fill="${c}"/>
+  <ellipse rx="44" ry="28" fill="${c}"/>
+  <ellipse cx="-6" rx="24" ry="14" fill="#000" opacity=".08"/>
+  <circle cx="34" cy="-26" r="19" fill="${c}"/>
+  <path d="M50-28Q74-27 71-18Q60-11 50-16Z" fill="${b}"/>
+  <circle cx="40" cy="-31" r="4.2" fill="#222"/><circle cx="41.6" cy="-32.6" r="1.4" fill="#fff"/>
+  <ellipse cx="29" cy="-18" rx="5" ry="3" fill="#ff9aa2" opacity=".7"/></g>`;
+}
+// Vịt con đang bơi: thêm lớp nước che nửa thân + gợn sóng
+function swimmer(x,y,s){
+  return duck(x,y,s,'#ffd93b','#ff9f1c',false)+
+  `<ellipse cx="${x}" cy="${y+14*s}" rx="${54*s}" ry="${12*s}" fill="#3fb4e8" opacity=".6"/>
+   <ellipse cx="${x}" cy="${y+22*s}" rx="${70*s}" ry="${10*s}" fill="none" stroke="#fff" stroke-width="3" opacity=".8"/>`;
+}
+function reed(x,y,h){
+  return `<path d="M${x} ${y}q6 ${-h/2} 10 ${-h}" stroke="#7a8f3a" stroke-width="4" fill="none"/>
+  <ellipse cx="${x+10}" cy="${y-h}" rx="6" ry="17" fill="#8b5a2b" transform="rotate(8 ${x+10} ${y-h})"/>
+  <path d="M${x+3} ${y-h*.4}q30 -20 42 -50" stroke="#8aa044" stroke-width="3" fill="none"/>`;
+}
+function makeSVG(){
+  const cloud=(x,y,k)=>`<g fill="#fff" transform="translate(${x} ${y}) scale(${k})"><circle r="26"/><circle cx="30" cy="-10" r="32"/><circle cx="64" cy="2" r="24"/><rect x="-26" width="116" height="26" rx="13"/></g>`;
+  const reeds=[30,70,110,150].map((x,i)=>reed(x,300+i%2*14,120+i*14)).join('')+[740,770].map(x=>reed(x,262,80)).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
+  <defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fcdfb"/><stop offset="1" stop-color="#e6f8ff"/></linearGradient>
+  <linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#47bdee"/><stop offset="1" stop-color="#1b88c8"/></linearGradient></defs>
+  <rect width="800" height="450" fill="url(#a)"/>
+  <circle cx="700" cy="72" r="58" fill="#fff3a8" opacity=".6"/><circle cx="700" cy="72" r="38" fill="#ffe066"/>
+  ${cloud(120,80,1)}${cloud(430,60,.8)}${cloud(560,130,.6)}
+  <path d="M0 215Q140 160 300 210T560 205T800 200V260H0Z" fill="#8fd35f"/>
+  <rect y="238" width="800" height="212" fill="url(#w)"/>
+  <g stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".6"><path d="M380 270q20-8 40 0t40 0M600 300q20-8 40 0t40 0M420 420q20-8 40 0t40 0M720 395q16-7 32 0"/></g>
+  <path d="M0 258Q150 232 300 292Q350 335 335 450H0Z" fill="#62bd45"/>
+  <path d="M0 258Q150 232 300 292" stroke="#9be06a" stroke-width="10" fill="none"/>
+  ${reeds}
+  ${duck(150,338,1.1,'#fff','#ff9f1c',true)}${duck(255,372,1.0,'#fdfdfd','#ff9f1c',true)}
+  ${swimmer(480,330,.6)}${swimmer(590,382,.66)}${swimmer(670,310,.5)}
+  </svg>`;
+}
+
+/* ============ HÌNH: chọn ảnh hiển thị ============ */
+const pic = $('#pic');
+function useDrawing(){ pic.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(makeSVG()); }
+$('#bDraw').onclick = useDrawing;
+$('#file').onchange = e => { const f = e.target.files[0]; if (f) pic.src = URL.createObjectURL(f); };
+$('#rPy').oninput = e => document.documentElement.style.setProperty('--py', e.target.value + '%');
+$('#rFs').oninput = e => document.documentElement.style.setProperty('--fs', e.target.value);
+$('#title').oninput = () => {};
+
+/* ============ VĂN BẢN: tách từng chữ thành <span> ============ */
+function build(){
+  const box = $('#text'); box.innerHTML = '';
+  words = $('#txt').value.trim().split(/\s+/).filter(Boolean);
+  words.forEach((w,i)=>{
+    const s = document.createElement('span'); s.className = 'w'; s.textContent = w;
+    s.onclick = () => play(i);               // bấm vào chữ để đọc từ chữ đó
+    box.append(s, ' ');
+  });
+  idx = -1; $('#pg').style.width = '0';
+}
+$('#txt').oninput = () => { stopAll(); build(); };
+
+/* ============ ƯỚC LƯỢNG THỜI GIAN TỪNG CHỮ ============ */
+// Mỗi tiếng ~ 240ms + 55ms/ký tự, nghỉ thêm ở dấu câu, chia cho tốc độ đọc
+function dur(w){
+  const l = [...w.replace(/[.,!?;:]/g,'')].length;
+  const p = /[.!?]$/.test(w) ? 450 : /[,;:]$/.test(w) ? 250 : 0;
+  return (240 + 55*l + p) / rate;
+}
+function mark(i){
+  const ws = $('#text').children;
+  if (idx >= 0 && ws[idx]) ws[idx].classList.remove('on');
+  idx = i;
+  if (i >= 0 && ws[i]){
+    ws[i].classList.add('on');
+    const r = ws[i].getBoundingClientRect();
+    if (r.bottom > innerHeight - 90 || r.top < 60) ws[i].scrollIntoView({block:'center',behavior:'smooth'});
+  }
+  $('#pg').style.width = (recording ? (i+1)/words.length*100 : 0) + '%';
+}
+
+/* ============ ĐỌC TO (Web Speech API) + ĐỒNG BỘ HIGHLIGHT ============ */
+function stopAll(){ clearTimeout(timer); curU = null; if (synth) synth.cancel(); state = 'idle'; ui(); }
+function finish(){ clearTimeout(timer); curU = null; state = 'idle'; mark(-1); ui(); const f = onDone; onDone = null; if (f) f(); }
+
+function play(from = 0){
+  stopAll(); if (!words.length) return;
+  state = 'playing'; ui();
+  const sub = words.slice(from), offs = []; let pos = 0;
+  sub.forEach(w => { offs.push(pos); pos += w.length + 1; });   // vị trí ký tự của từng chữ
+
+  // Bộ đếm giờ: tự chạy highlight theo ước lượng (dùng khi trình duyệt không gửi onboundary)
+  const run = i => {
+    if (state !== 'playing') return;
+    mark(from + i); clearTimeout(timer);
+    if (i >= sub.length - 1){ timer = setTimeout(() => { if (state === 'playing') finish(); }, dur(sub[i]) + 2500); return; }
+    timer = setTimeout(() => run(i + 1), dur(sub[i]));
+  };
+  let started = false;
+  const go = () => { if (!started){ started = true; run(0); } };
+
+  if (!synth){ go(); return; }             // không hỗ trợ giọng nói: chỉ chạy highlight
+  const u = new SpeechSynthesisUtterance(sub.join(' '));
+  u.lang = 'vi-VN'; u.rate = rate; if (voice) u.voice = voice;
+  u.onstart = go;
+  u.onboundary = e => {                    // nếu có mốc thật từ máy đọc → căn lại cho chính xác
+    if (e.name && e.name !== 'word') return;
+    let k = 0; for (let j = 0; j < offs.length; j++) if (offs[j] <= e.charIndex) k = j;
+    started = true; run(k);
+  };
+  u.onend = () => { if (curU === u && state === 'playing') finish(); };
+  u.onerror = () => { if (curU === u) go(); };
+  curU = u;
+  timer = setTimeout(go, 1500);            // dự phòng nếu onstart không bắn
+  setTimeout(() => { if (curU === u) synth.speak(u); }, 80);
+}
+function pause(){ clearTimeout(timer); curU = null; if (synth) synth.cancel(); state = 'paused'; ui(); }
+
+$('#bPlay').onclick = () => { state === 'playing' ? pause() : play(state === 'paused' ? Math.max(idx,0) : 0); };
+$('#bReplay').onclick = () => play(0);
+$('#sRate').onchange = e => { rate = +e.target.value; if (state === 'playing') play(Math.max(idx,0)); };
+$('#sVoice').onchange = e => { voice = (synth.getVoices().filter(v=>v.name===e.target.value)[0]) || null; if (state === 'playing') play(Math.max(idx,0)); };
+function ui(){ $('#bPlay').textContent = state==='playing' ? '⏸ Tạm dừng' : state==='paused' ? '▶ Tiếp tục' : '▶ Phát'; }
+
+// Nạp danh sách giọng (ưu tiên tiếng Việt)
+function loadVoices(){
+  if (!synth) return;
+  const all = synth.getVoices(); if (!all.length) return;
+  let list = all.filter(v => /^vi/i.test(v.lang)); const hasVi = list.length > 0;
+  if (!hasVi) list = all;
+  $('#sVoice').innerHTML = list.map(v => `<option>${v.name}</option>`).join('');
+  voice = list[0];
+  if (!hasVi) $('#status').textContent = 'Máy chưa có giọng tiếng Việt, đang dùng giọng khác. Hãy cài giọng Việt trong cài đặt hệ thống.';
+}
+if (synth){ loadVoices(); synth.onvoiceschanged = loadVoices; }
+
+/* ============ KIỂU HIGHLIGHT ============ */
+function setMode(m){
+  mode = m; document.body.classList.toggle('bg', m === 'bg');
+  $('#mColor').classList.toggle('act', m === 'color'); $('#mBg').classList.toggle('act', m === 'bg');
+  $('#sw').innerHTML = '';
+  PAL[m].forEach(c => {
+    const i = document.createElement('i'); i.style.background = c; i.tabIndex = 0; i.title = c;
+    i.onclick = () => { colors[m] = c; setMode(m); };
+    if (colors[m] === c) i.classList.add('act');
+    $('#sw').append(i);
+  });
+  document.documentElement.style.setProperty('--hl', colors[m]);
+}
+$('#mColor').onclick = () => setMode('color'); $('#mBg').onclick = () => setMode('bg');
+
+/* ============ XUẤT VIDEO: vẽ lên canvas + MediaRecorder ============ */
+let recording = false, rec = null, pos = [], raf = 0;
+const cv = $('#cv'), cx = cv.getContext('2d');
+const W = 1280, H = 720, IMG_H = 380;
+
+function drawCover(img, x, y, w, h, py){             // vẽ ảnh phủ kín khung, cắt phần thừa
+  const iw = img.naturalWidth || 800, ih = img.naturalHeight || 450, s = Math.max(w/iw, h/ih);
+  const dw = iw*s, dh = ih*s;
+  cx.save(); cx.beginPath(); cx.rect(x,y,w,h); cx.clip();
+  cx.drawImage(img, x + (w-dw)/2, y + (h-dh)*py, dw, dh); cx.restore();
+}
+function rr(x,y,w,h,r){ cx.beginPath(); cx.roundRect ? cx.roundRect(x,y,w,h,r) : cx.rect(x,y,w,h); }
+
+// Xếp chữ thành từng dòng, giãn đều hai bên cho giống màn hình
+function layout(){
+  const maxW = W - 120, maxH = H - IMG_H - 50; let fs = 54, lines;
+  for (; fs >= 24; fs -= 2){
+    cx.font = `700 ${fs}px ${FF}`; const sp = cx.measureText(' ').width;
+    lines = []; let cur = [], w = 0;
+    words.forEach((t,i) => {
+      const ww = cx.measureText(t).width;
+      if (cur.length && w + sp + ww > maxW){ lines.push(cur); cur = []; w = 0; }
+      w += (cur.length ? sp : 0) + ww; cur.push({i, ww});
+    });
+    lines.push(cur);
+    if (lines.length * fs * 1.5 <= maxH) break;
+  }
+  pos = [];
+  lines.forEach((ln, li) => {
+    const sp = cx.measureText(' ').width, tot = ln.reduce((a,b) => a + b.ww, 0);
+    const last = li === lines.length - 1;
+    const gap = (last || ln.length < 2) ? sp : Math.min(sp*3, (maxW - tot)/(ln.length - 1));
+    let x = 60; const y = IMG_H + 30 + fs*1.5*li + fs*1.1;
+    ln.forEach(o => { pos[o.i] = {x, y, w:o.ww, fs}; x += o.ww + gap; });
+  });
+}
+function frame(){
+  cx.fillStyle = '#fffdf3'; cx.fillRect(0,0,W,H);
+  drawCover(pic, 0, 0, W, IMG_H, parseFloat($('#rPy').value)/100);
+  cx.font = `800 40px ${FF}`; const t = $('#title').value, tw = cx.measureText(t).width + 40;
+  cx.fillStyle = '#ff7a3d'; rr(24,24,tw,64,20); cx.fill();
+  cx.fillStyle = '#fff'; cx.textBaseline = 'alphabetic'; cx.fillText(t, 44, 70);
+  words.forEach((t,i) => {
+    const p = pos[i]; if (!p) return; const on = i === idx;
+    cx.font = `${on && mode==='color' ? 800 : 700} ${p.fs}px ${FF}`;
+    if (on && mode === 'bg'){ cx.fillStyle = colors.bg; rr(p.x-8, p.y-p.fs*.9, p.w+16, p.fs*1.2, 12); cx.fill(); }
+    cx.fillStyle = on && mode === 'color' ? colors.color : '#27405a';
+    cx.fillText(t, p.x, p.y);
+  });
+}
+function loop(){ if (!recording) return; frame(); raf = requestAnimationFrame(loop); }
+
+function status(html, warn){ const s = $('#status'); s.innerHTML = html; s.className = warn ? 'warn' : ''; }
+
+async function exportVideo(){
+  if (recording){ stopAll(); endRec(); return; }
+  if (!window.MediaRecorder || !cv.captureStream){
+    status('Trình duyệt này chưa hỗ trợ ghi video. Hãy dùng Chrome/Edge, hoặc bấm ▶ Phát rồi dùng tính năng ghi màn hình của máy.', true); return; }
+  stopAll(); layout();
+  status('📢 Cửa sổ chia sẻ sắp hiện ra: hãy chọn <b>thẻ (tab) này</b> và bật <b>“Chia sẻ âm thanh của thẻ”</b> để video có tiếng đọc.');
+  let disp = null, audio = [];
+  try {
+    disp = await navigator.mediaDevices.getDisplayMedia({video:true, audio:true, preferCurrentTab:true});
+    audio = disp.getAudioTracks();
+  } catch(e){ audio = []; }
+  const out = cv.captureStream(30);
+  audio.forEach(t => out.addTrack(t));
+  const mime = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+  const chunks = [];
+  rec = new MediaRecorder(out, mime ? {mimeType:mime, videoBitsPerSecond:4e6} : undefined);
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = () => {
+    if (disp) disp.getTracks().forEach(t => t.stop());
+    const type = rec.mimeType || 'video/webm', ext = type.includes('mp4') ? 'mp4' : 'webm';
+    const url = URL.createObjectURL(new Blob(chunks, {type}));
+    const a = document.createElement('a'); a.href = url; a.download = 'bai-doc-lop1.' + ext; document.body.append(a); a.click(); a.remove();
+    $('#pg').style.width = '100%'; $('#bRec').textContent = '🎬 Ghi & Tải video';
+    status(`✅ Xong! Video đã tải về. Nếu chưa thấy, <a href="${url}" download="bai-doc-lop1.${ext}">bấm vào đây để tải</a>.` +
+      (audio.length ? '' : '<br>⚠️ Video <b>không có tiếng</b> vì trình duyệt không cho thu âm thanh đọc. Cách khác: bấm ▶ Phát và dùng ghi màn hình (Windows: Win+Alt+R · Mac: Shift+Cmd+5 · iPhone: Ghi màn hình).'), !audio.length);
+  };
+  recording = true; $('#bRec').textContent = '⏹ Dừng ghi';
+  status(audio.length ? '🔴 Đang ghi hình và tiếng… vui lòng giữ nguyên thẻ này.' : '🔴 Đang ghi hình (không có tiếng)… vui lòng giữ nguyên thẻ này.', !audio.length);
+  rec.start(250); loop();
+  setTimeout(() => { onDone = () => setTimeout(endRec, 900); play(0); }, 600);
+}
+function endRec(){
+  if (!recording) return; recording = false; cancelAnimationFrame(raf);
+  frame(); if (rec && rec.state !== 'inactive') rec.stop();
+}
+$('#bRec').onclick = exportVideo;
+
+/* ============ KHỞI TẠO ============ */
+$('#txt').value = DEF_TEXT;
+useDrawing(); build(); setMode('color');
+if (!synth) status('Trình duyệt chưa hỗ trợ giọng đọc; ứng dụng sẽ chỉ chạy highlight theo tốc độ ước lượng.', true);
+</script>
+</body>
+</html>
