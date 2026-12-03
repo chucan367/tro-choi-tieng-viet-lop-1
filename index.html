@@ -18,6 +18,7 @@ main{width:100%;padding:14px 3vw 40px}
 .w{display:inline-block;border-radius:12px;padding:0 .1em;cursor:pointer;transition:transform .12s,background .12s,color .12s}
 .w.on{color:var(--hl);font-weight:800;transform:scale(1.08)}
 body.bg .w.on{color:inherit;font-weight:inherit;transform:none;background:var(--hl)}
+.w.sel{background:#efe3ff;outline:3px dashed #7c3aed}
 .panel{margin-top:14px;background:#fff;border-radius:24px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;box-shadow:0 4px 0 #cfe6f3}
 label{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
 button,select{font:700 17px inherit;font-family:inherit;border:0;border-radius:16px;padding:12px 18px;cursor:pointer;background:#e3f3fb;color:var(--ink)}
@@ -47,12 +48,17 @@ textarea{width:100%;min-height:130px;margin:10px 0;border:3px solid #cfe6f3;bord
     <button id="bReplay">↺ Đọc lại</button>
     <label>Tốc độ
       <select id="sRate">
+        <option value="0.2">Siêu chậm (đánh vần)</option>
+        <option value="0.3" selected>Rất rất chậm</option>
         <option value="0.5">Rất chậm</option>
-        <option value="0.7" selected>Chậm (lớp 1)</option>
+        <option value="0.7">Chậm (lớp 1)</option>
         <option value="1">Bình thường</option>
         <option value="1.3">Nhanh</option>
       </select></label>
     <label>Giọng <select id="sVoice"><option>Giọng mặc định</option></select></label>
+    <label>Nghỉ giữa chữ <select id="sGap"><option value="0">Không</option><option value="600">0,6 giây</option><option value="1200">1,2 giây</option><option value="2000">2 giây</option><option value="3000">3 giây</option></select></label>
+    <label>Bấm vào chữ để <select id="sClick"><option value="from">Đọc từ chữ này đến hết</option><option value="word">Đọc riêng chữ này</option><option value="sentence">Đọc cả câu này</option><option value="line">Đọc cả dòng này</option><option value="pick">Chọn nhiều chữ</option></select></label>
+    <span id="pickBox" hidden><button id="bPick" class="green">🔊 Đọc chữ đã chọn</button> <button id="bClear">Bỏ chọn</button></span>
   </div>
 
   <!-- Kiểu highlight -->
@@ -78,7 +84,7 @@ textarea{width:100%;min-height:130px;margin:10px 0;border:3px solid #cfe6f3;bord
   <div class="panel">
     <button id="bRec" class="green">🎬 Ghi &amp; Tải video</button>
     <div class="prog"><div id="pg"></div></div>
-    <div id="status">Bấm vào một chữ bất kỳ để đọc từ chữ đó.</div>
+    <div id="status">Bấm vào chữ để đọc (đổi kiểu ở ô “Bấm vào chữ để”). Xuống dòng trong ô sửa bài sẽ hiện đúng như vậy.</div>
   </div>
   <canvas id="cv" width="1280" height="720"></canvas>
 </main>
@@ -91,8 +97,9 @@ const DEF_TEXT = "Nhà vịt ở gần một con kênh xinh xinh. Hôm nay trờ
 const PAL = { color:['#ff5a1f','#0b5fd0','#d6249f','#12872e','#7c3aed'],
               bg:['#ffe14d','#ffb36b','#8de58d','#8fd3ff','#ffb3d1'] };
 let colors = { color:'#ff5a1f', bg:'#ffe14d' }, mode = 'color';
-let words = [], idx = -1, state = 'idle', timer = null, curU = null, onDone = null;
-let rate = 0.7, voice = null;
+let words = [], nl = [], spans = [], idx = -1, state = 'idle', timer = null, curU = null, onDone = null;
+let curList = [], kk = 0, lastTo = 0, lastMode = 'cont';
+let rate = 0.3, voice = null, gap = 0;
 const synth = window.speechSynthesis;
 
 /* ============ HÌNH MINH HỌA SVG (vẽ sẵn) ============ */
@@ -151,11 +158,19 @@ $('#title').oninput = () => {};
 /* ============ VĂN BẢN: tách từng chữ thành <span> ============ */
 function build(){
   const box = $('#text'); box.innerHTML = '';
-  words = $('#txt').value.trim().split(/\s+/).filter(Boolean);
+  words = []; nl = []; spans = []; let pend = 0;
+  // Giữ nguyên xuống dòng (hữu ích cho thơ): nl[i] = số lần xuống dòng trước chữ i
+  $('#txt').value.replace(/\r/g, '').trim().split('\n').forEach(line => {
+    const ws = line.trim().split(/\s+/).filter(Boolean);
+    if (!ws.length){ pend++; return; }
+    ws.forEach((w, k) => { nl.push(k === 0 && words.length ? Math.min(pend + 1, 2) : 0); words.push(w); });
+    pend = 0;
+  });
   words.forEach((w,i)=>{
+    for (let b = 0; b < nl[i]; b++) box.append(document.createElement('br'));
     const s = document.createElement('span'); s.className = 'w'; s.textContent = w;
-    s.onclick = () => play(i);               // bấm vào chữ để đọc từ chữ đó
-    box.append(s, ' ');
+    s.onclick = () => clickWord(i);               // bấm vào chữ để đọc từ chữ đó
+    box.append(s, ' '); spans.push(s);
   });
   idx = -1; $('#pg').style.width = '0';
 }
@@ -169,7 +184,7 @@ function dur(w){
   return (240 + 55*l + p) / rate;
 }
 function mark(i){
-  const ws = $('#text').children;
+  const ws = spans;
   if (idx >= 0 && ws[idx]) ws[idx].classList.remove('on');
   idx = i;
   if (i >= 0 && ws[i]){
@@ -184,10 +199,11 @@ function mark(i){
 function stopAll(){ clearTimeout(timer); curU = null; if (synth) synth.cancel(); state = 'idle'; ui(); }
 function finish(){ clearTimeout(timer); curU = null; state = 'idle'; mark(-1); ui(); const f = onDone; onDone = null; if (f) f(); }
 
-function play(from = 0){
+function play(from = 0, to = words.length - 1){
   stopAll(); if (!words.length) return;
   state = 'playing'; ui();
-  const sub = words.slice(from), offs = []; let pos = 0;
+  lastMode = 'cont'; lastTo = to;
+  const sub = words.slice(from, to + 1), offs = []; let pos = 0;
   sub.forEach(w => { offs.push(pos); pos += w.length + 1; });   // vị trí ký tự của từng chữ
 
   // Bộ đếm giờ: tự chạy highlight theo ước lượng (dùng khi trình duyệt không gửi onboundary)
@@ -217,10 +233,59 @@ function play(from = 0){
 }
 function pause(){ clearTimeout(timer); curU = null; if (synth) synth.cancel(); state = 'paused'; ui(); }
 
-$('#bPlay').onclick = () => { state === 'playing' ? pause() : play(state === 'paused' ? Math.max(idx,0) : 0); };
-$('#bReplay').onclick = () => play(0);
-$('#sRate').onchange = e => { rate = +e.target.value; if (state === 'playing') play(Math.max(idx,0)); };
-$('#sVoice').onchange = e => { voice = (synth.getVoices().filter(v=>v.name===e.target.value)[0]) || null; if (state === 'playing') play(Math.max(idx,0)); };
+$('#bPlay').onclick = () => { state === 'playing' ? pause() : state === 'paused' ? resume() : begin(allList(), true); };
+$('#bReplay').onclick = () => begin(allList(), true);
+$('#sRate').onchange = e => { rate = +e.target.value; if (state === 'playing') resume(); };
+$('#sVoice').onchange = e => { voice = (synth.getVoices().filter(v=>v.name===e.target.value)[0]) || null; if (state === 'playing') resume(); };
+const allList = () => words.map((_, i) => i);
+const rng = (s, e) => Array.from({length: e - s + 1}, (_, k) => s + k);
+// Bắt đầu đọc một danh sách chữ (contiguous = các chữ liền nhau)
+function begin(list, contiguous){
+  if (!list.length) return;
+  if (contiguous && gap === 0) play(list[0], list[list.length - 1]); else readList(list);
+}
+function resume(){
+  if (lastMode === 'words') readList(curList.slice(Math.max(kk - 1, 0)));
+  else begin(rng(Math.max(idx, 0), lastTo), true);
+}
+// Đọc từng chữ một, nghỉ giữa các chữ (dùng cho "nghỉ giữa chữ" và "chọn nhiều chữ")
+function readList(list){
+  stopAll(); if (!list.length) return;
+  lastMode = 'words'; curList = list; kk = 0; state = 'playing'; ui();
+  const wait = Math.max(gap, 350);
+  const next = () => {
+    if (state !== 'playing') return;
+    if (kk >= list.length){ finish(); return; }
+    const i = list[kk++]; mark(i);
+    const after = () => { clearTimeout(timer); if (state === 'playing') timer = setTimeout(next, wait + (/[.,!?;:…]$/.test(words[i]) ? 400 : 0)); };
+    if (!synth){ timer = setTimeout(after, dur(words[i])); return; }
+    const u = new SpeechSynthesisUtterance(words[i].replace(/[.,!?;:…"“”]+/g, ''));
+    u.lang = 'vi-VN'; u.rate = rate; if (voice) u.voice = voice;
+    u.onend = () => { if (curU === u){ curU = null; after(); } };
+    u.onerror = u.onend;
+    curU = u;
+    clearTimeout(timer); timer = setTimeout(u.onend, dur(words[i]) + 4000);   // dự phòng
+    setTimeout(() => { if (curU === u) synth.speak(u); }, kk === 1 ? 80 : 0);
+  };
+  next();
+}
+// Xử lý khi bấm vào một chữ theo kiểu đã chọn
+function clickWord(i){
+  const m = $('#sClick').value, end = /[.!?…]["”']?$/;
+  if (m === 'pick'){ spans[i].classList.toggle('sel'); return; }
+  let s = i, e = words.length - 1;
+  if (m === 'word') e = i;
+  if (m === 'sentence'){ while (s > 0 && !end.test(words[s-1])) s--; e = i; while (e < words.length - 1 && !end.test(words[e])) e++; }
+  if (m === 'line'){ while (s > 0 && nl[s] === 0) s--; e = i; while (e < words.length - 1 && nl[e+1] === 0) e++; }
+  begin(rng(s, e), true);
+}
+$('#sGap').onchange = e => { gap = +e.target.value; if (state === 'playing') resume(); };
+$('#sClick').onchange = e => { $('#pickBox').hidden = e.target.value !== 'pick'; };
+$('#bPick').onclick = () => {
+  const l = spans.map((s, i) => s.classList.contains('sel') ? i : -1).filter(i => i >= 0);
+  l.length ? begin(l, false) : status('Hãy bấm chọn vài chữ trước (chữ được chọn có viền tím).');
+};
+$('#bClear').onclick = () => spans.forEach(s => s.classList.remove('sel'));
 function ui(){ $('#bPlay').textContent = state==='playing' ? '⏸ Tạm dừng' : state==='paused' ? '▶ Tiếp tục' : '▶ Phát'; }
 
 // Nạp danh sách giọng (ưu tiên tiếng Việt)
@@ -271,7 +336,11 @@ function layout(){
     lines = []; let cur = [], w = 0;
     words.forEach((t,i) => {
       const ww = cx.measureText(t).width;
-      if (cur.length && w + sp + ww > maxW){ lines.push(cur); cur = []; w = 0; }
+      if (cur.length && (nl[i] > 0 || w + sp + ww > maxW)){
+        if (nl[i] > 0) cur.hard = true;                       // dòng bị ngắt cứng: không giãn đều
+        lines.push(cur); cur = []; w = 0;
+        if (nl[i] > 1){ const b = []; b.hard = true; lines.push(b); }   // dòng trống giữa các khổ thơ
+      }
       w += (cur.length ? sp : 0) + ww; cur.push({i, ww});
     });
     lines.push(cur);
@@ -280,7 +349,7 @@ function layout(){
   pos = [];
   lines.forEach((ln, li) => {
     const sp = cx.measureText(' ').width, tot = ln.reduce((a,b) => a + b.ww, 0);
-    const last = li === lines.length - 1;
+    const last = li === lines.length - 1 || ln.hard;
     const gap = (last || ln.length < 2) ? sp : Math.min(sp*3, (maxW - tot)/(ln.length - 1));
     let x = 60; const y = IMG_H + 30 + fs*1.5*li + fs*1.1;
     ln.forEach(o => { pos[o.i] = {x, y, w:o.ww, fs}; x += o.ww + gap; });
@@ -333,7 +402,7 @@ async function exportVideo(){
   recording = true; $('#bRec').textContent = '⏹ Dừng ghi';
   status(audio.length ? '🔴 Đang ghi hình và tiếng… vui lòng giữ nguyên thẻ này.' : '🔴 Đang ghi hình (không có tiếng)… vui lòng giữ nguyên thẻ này.', !audio.length);
   rec.start(250); loop();
-  setTimeout(() => { onDone = () => setTimeout(endRec, 900); play(0); }, 600);
+  setTimeout(() => { onDone = () => setTimeout(endRec, 900); begin(allList(), true); }, 600);
 }
 function endRec(){
   if (!recording) return; recording = false; cancelAnimationFrame(raf);
